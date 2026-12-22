@@ -2,9 +2,6 @@ name: StockVersity Approved After-Market Image
 
 on:
   workflow_dispatch:
-  schedule:
-    # 16:05 IST, Monday-Friday (GitHub Actions cron uses UTC)
-    - cron: "35 10 * * 1-5"
 
 permissions:
   contents: read
@@ -15,7 +12,7 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Send the original approved JPEG to Telegram
+      - name: Send the original approved PNG to Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
