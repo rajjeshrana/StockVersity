@@ -1,0 +1,47 @@
+name: StockVersity Telegram Relay
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "Report text to send to StockVersity Telegram"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send report to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REPORT_TEXT: ${{ inputs.message }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          chat_id = os.environ["TELEGRAM_CHAT_ID"]
+          text = os.environ["REPORT_TEXT"]
+          if not token or not chat_id or not text.strip():
+              raise SystemExit("Missing Telegram secret or report text")
+          payload = json.dumps({
+              "chat_id": chat_id,
+              "text": text,
+              "disable_web_page_preview": True
+          }).encode()
+          req = urllib.request.Request(
+              f"https://api.telegram.org/bot{token}/sendMessage",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST"
+          )
+          with urllib.request.urlopen(req, timeout=20) as response:
+              result = json.loads(response.read())
+          if not result.get("ok"):
+              raise SystemExit("Telegram API did not confirm delivery")
+          print("Telegram delivery confirmed.")
+          PY
