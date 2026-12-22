@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""StockVersity independent vertical pictorial market snapshot."""
+"""StockVersity handwritten notebook-style vertical market report."""
 import json, os, urllib.parse, urllib.request
 from datetime import datetime, timezone, timedelta
 from PIL import Image, ImageDraw, ImageFont
@@ -7,12 +7,10 @@ from io import BytesIO
 
 IST = timezone(timedelta(hours=5, minutes=30))
 ASSETS = [
-    ("NIFTY 50", "^NSEI", "INDIA"), ("SENSEX", "^BSESN", "INDIA"),
-    ("INDIA VIX", "^INDIAVIX", "INDIA"), ("S&P 500", "^GSPC", "GLOBAL"),
-    ("NASDAQ", "^IXIC", "GLOBAL"), ("NIKKEI 225", "^N225", "GLOBAL"),
-    ("HANG SENG", "^HSI", "GLOBAL"), ("GOLD", "GC=F", "COMMODITIES"),
-    ("BRENT", "BZ=F", "COMMODITIES"), ("BITCOIN", "BTC-USD", "COMMODITIES"),
-    ("USD/INR", "INR=X", "CURRENCY"), ("DOLLAR INDEX", "DX-Y.NYB", "CURRENCY"),
+    ("NIFTY 50", "^NSEI"), ("SENSEX", "^BSESN"), ("INDIA VIX", "^INDIAVIX"),
+    ("S&P 500", "^GSPC"), ("NASDAQ", "^IXIC"), ("NIKKEI 225", "^N225"),
+    ("HANG SENG", "^HSI"), ("GOLD", "GC=F"), ("BRENT", "BZ=F"),
+    ("BITCOIN", "BTC-USD"), ("USD/INR", "INR=X"), ("DOLLAR INDEX", "DX-Y.NYB"),
 ]
 
 def fetch(symbol):
@@ -29,79 +27,87 @@ def fetch(symbol):
     stamp = datetime.fromtimestamp(ts, IST).strftime("%H:%M IST") if ts else "time n/a"
     return float(price), (float(price)/float(prev)-1)*100, stamp
 
-def font(size, bold=False):
-    candidates = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
-    for p in candidates:
-        try: return ImageFont.truetype(p, size)
-        except OSError: pass
-    return ImageFont.load_default()
+def load_font(size, bold=False):
+    path = "/tmp/stockversity_hand.ttf" if bold else "/tmp/stockversity_note.ttf"
+    url = ("https://raw.githubusercontent.com/google/fonts/main/ofl/caveat/Caveat%5Bwght%5D.ttf" if bold
+           else "https://raw.githubusercontent.com/google/fonts/main/ofl/patrickhand/PatrickHand-Regular.ttf")
+    try:
+        if not os.path.exists(path):
+            req = urllib.request.Request(url, headers={"User-Agent":"StockVersity"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                open(path,"wb").write(r.read())
+        return ImageFont.truetype(path, size)
+    except Exception:
+        fallback = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        try: return ImageFont.truetype(fallback,size)
+        except OSError: return ImageFont.load_default()
 
 def main():
     now = datetime.now(IST)
     data = {}
-    for name, symbol, group in ASSETS:
+    for name,symbol in ASSETS:
         try: data[name] = fetch(symbol)
         except Exception: data[name] = None
 
-    W, H = 1080, 1700
-    im = Image.new("RGB", (W,H), "#081522")
+    W,H = 1080,1700
+    im = Image.new("RGB",(W,H),"#F8F2E5")
     d = ImageDraw.Draw(im)
-    f_title, f_sub, f_head, f_name, f_val, f_small = font(54,True), font(28,True), font(25,True), font(22,True), font(28,True), font(16)
-    d.text((62,48), "STOCKVERSITY", font=f_title, fill="#F5F8FC")
-    d.text((64,122), "AFTER-MARKET DASHBOARD", font=f_sub, fill="#66C7FF")
-    d.text((1015,60), now.strftime("%d %b %Y"), font=font(22,True), fill="#C1D0DF", anchor="ra")
-    d.text((1015,100), now.strftime("%H:%M IST"), font=f_small, fill="#91A8BE", anchor="ra")
+    # notebook ruling and left margin
+    for yy in range(105,H-95,54):
+        d.line((42,yy,W-42,yy),fill="#D8E2E7",width=2)
+    d.line((92,30,92,H-35),fill="#E7A2A2",width=3)
+    title=load_font(76,True); hand=load_font(43,True); note=load_font(34); small=load_font(23)
+    d.text((130,35),"StockVersity",font=title,fill="#173B5B",stroke_width=1,stroke_fill="#173B5B")
+    d.text((134,112),"After-market notes",font=hand,fill="#147FA6")
+    d.text((940,68),now.strftime("%d %b %Y"),font=small,fill="#526779",anchor="ra")
+    d.text((940,101),now.strftime("%H:%M IST"),font=small,fill="#526779",anchor="ra")
+    d.line((130,168,940,168),fill="#147FA6",width=4)
 
-    groups = [("INDIAN INDICES",["NIFTY 50","SENSEX","INDIA VIX"]),
-              ("GLOBAL MARKETS",["S&P 500","NASDAQ","NIKKEI 225","HANG SENG"]),
-              ("COMMODITIES & CRYPTO",["GOLD","BRENT","BITCOIN"]),
-              ("CURRENCY WATCH",["USD/INR","DOLLAR INDEX"])]
-    y = 205
-    for heading, names in groups:
-        d.text((64,y), heading, font=f_head, fill="#66C7FF")
-        y += 48
-        for i in range(0,len(names),2):
-            pair = names[i:i+2]
-            for j,name in enumerate(pair):
-                x = 64 + j*490
-                x2 = x+455
-                d.rounded_rectangle((x,y,x2,y+150), radius=22, fill="#12243A", outline="#29435F", width=2)
-                d.text((x+24,y+18),name,font=f_name,fill="#B9C9DA")
-                item=data[name]
-                if item is None:
-                    d.text((x+24,y+66),"DATA UNAVAILABLE",font=f_val,fill="#9AAABD")
-                else:
-                    price,change,stamp=item
-                    color="#35D39A" if change>=0 else "#FF6B70"
-                    sign="+" if change>=0 else ""
-                    ptxt=f"{price:,.2f}" if abs(price)<100000 else f"{price:,.0f}"
-                    d.text((x+24,y+62),ptxt,font=f_val,fill="#FFFFFF")
-                    d.text((x2-22,y+68),f"{sign}{change:.2f}%",font=font(23,True),fill=color,anchor="ra")
-                    d.text((x+24,y+116),f"Quote: {stamp}",font=f_small,fill="#8197AE")
-            y += 168
-        y += 22
+    groups=[("Indian indices",["NIFTY 50","SENSEX","INDIA VIX"]),
+            ("Global markets",["S&P 500","NASDAQ","NIKKEI 225","HANG SENG"]),
+            ("Commodities & crypto",["GOLD","BRENT","BITCOIN"]),
+            ("Currency watch",["USD/INR","DOLLAR INDEX"])]
+    y=190
+    for heading,names in groups:
+        d.text((130,y),heading,font=hand,fill="#147FA6")
+        y+=48
+        for name in names:
+            item=data[name]
+            d.text((150,y),name,font=note,fill="#24394B")
+            if item is None:
+                d.text((910,y),"Data unavailable",font=small,fill="#78858D",anchor="ra")
+            else:
+                price,change,stamp=item
+                ptxt=f"{price:,.2f}" if abs(price)<100000 else f"{price:,.0f}"
+                d.text((440,y),ptxt,font=note,fill="#172D42")
+                col="#17834D" if change>=0 else "#C33E43"
+                sign="+" if change>=0 else ""
+                d.text((700,y),f"{sign}{change:.2f}%",font=hand,fill=col)
+                d.text((920,y+10),stamp,font=small,fill="#657783",anchor="ra")
+            y+=48
+        y+=12
 
-    d.rounded_rectangle((64, y, 1016, y+112), radius=20, fill="#102033", outline="#29435F", width=2)
-    d.text((90,y+18),"FII / DII CASH DATA",font=f_name,fill="#FFC66D")
-    d.text((90,y+58),"Not connected in V1 — no figures estimated.",font=f_small,fill="#C1D0DF")
-    d.text((64,H-82),"Source: Yahoo Finance chart feed • Quotes may be delayed",font=f_small,fill="#8197AE")
-    d.text((64,H-52),"Informational only. Verify with your broker before trading.",font=f_small,fill="#8197AE")
-    d.text((1016,H-52),"StockVersity",font=font(20,True),fill="#66C7FF",anchor="ra")
+    d.rounded_rectangle((130,y+4,940,y+104),radius=12,fill="#FFF5D9",outline="#D6B65C",width=2)
+    d.text((155,y+13),"FII / DII cash data",font=hand,fill="#9A681B")
+    d.text((155,y+58),"Not connected in V1 — no figures estimated.",font=small,fill="#5B5B50")
+    d.text((130,H-82),"Source: Yahoo Finance • Quotes may be delayed",font=small,fill="#657783")
+    d.text((130,H-48),"Verify with your broker before trading.",font=small,fill="#657783")
+    d.text((940,H-48),"StockVersity ♥",font=hand,fill="#147FA6",anchor="ra")
+    # subtle second watermark
+    d.text((800,825),"StockVersity ♥",font=small,fill="#C7D3D6")
 
-    out=BytesIO()
-    im.save(out,format="PNG",optimize=True)
-    out.seek(0)
+    out=BytesIO(); im.save(out,format="JPEG",quality=92,optimize=True); out.seek(0)
     token=os.environ["TELEGRAM_BOT_TOKEN"]; chat=os.environ["TELEGRAM_CHAT_ID"]
-    boundary="----StockVersityBoundary7MA4YWxkTrZu0gW"
+    boundary="----StockVersityHandwrittenBoundary"
+    caption=f"📒 StockVersity handwritten after-market sheet | {now:%d %b %Y, %H:%M IST}\nIndependent V1 snapshot. FII/DII figures are not connected yet."
     parts=[]
-    for k,v in [("chat_id",chat),("caption",f"📊 StockVersity After-Market Dashboard | {now:%d %b %Y, %H:%M IST}\nIndependent V1 snapshot. FII/DII data not connected yet.")]:
+    for k,v in [("chat_id",chat),("caption",caption)]:
         parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
-    parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"stockversity.png\"\r\nContent-Type: image/png\r\n\r\n".encode()+out.read()+b"\r\n")
+    parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"stockversity_handwritten.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".encode()+out.read()+b"\r\n")
     body=b"".join(parts)+f"--{boundary}--\r\n".encode()
-    req=urllib.request.Request(f"https://api.telegram.org/bot{token}/sendPhoto",data=body,
-        headers={"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
+    req=urllib.request.Request(f"https://api.telegram.org/bot{token}/sendPhoto",data=body,headers={"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
     with urllib.request.urlopen(req,timeout=40) as r: result=json.loads(r.read().decode())
     if not result.get("ok"): raise RuntimeError("Telegram image delivery not confirmed")
-    print("Pictorial StockVersity report delivered.")
+    print("Handwritten StockVersity JPEG delivered.")
 
 if __name__=="__main__": main()
