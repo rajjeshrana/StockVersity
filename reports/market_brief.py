@@ -27,13 +27,24 @@ def fetch(symbol):
     result=obj.get("chart",{}).get("result")
     if not result: raise ValueError("no chart result")
     item=result[0]; meta=item.get("meta",{}); quote=item.get("indicators",{}).get("quote",[{}])[0]
-    closes=[v for v in (quote.get("close") or []) if v is not None]
-    if len(closes)<2: raise ValueError("not enough daily closes")
+    raw_closes=quote.get("close") or []
+    timestamps=item.get("timestamp") or []
+    valid=[i for i,v in enumerate(raw_closes) if v is not None]
+    if not valid: raise ValueError("daily close unavailable")
+    last_i=valid[-1]
     price=meta.get("regularMarketPrice")
-    if price is None: price=closes[-1]
-    prev=closes[-2]
-    if not prev: raise ValueError("previous close unavailable")
+    if price is None: price=raw_closes[last_i]
     ts=meta.get("regularMarketTime")
+    latest_bar_day=datetime.fromtimestamp(timestamps[last_i],IST).date() if last_i<len(timestamps) else None
+    # During today's live session the latest completed close is yesterday's bar.
+    # After today's close, use today's close as the comparison point's predecessor.
+    if latest_bar_day == datetime.now(IST).date():
+        prior=[i for i in valid if i<last_i]
+        if not prior: raise ValueError("previous session close unavailable")
+        prev=raw_closes[prior[-1]]
+    else:
+        prev=raw_closes[last_i]
+    if not prev: raise ValueError("previous close unavailable")
     stamp=datetime.fromtimestamp(ts,IST).strftime("%d %b %H:%M") if ts else "time n/a"
     return float(price),(float(price)/float(prev)-1)*100,stamp
 
