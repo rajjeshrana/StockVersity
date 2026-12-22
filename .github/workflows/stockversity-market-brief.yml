@@ -1,0 +1,31 @@
+name: StockVersity Independent After-Market Brief
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 16:05 IST, Monday-Friday (GitHub Actions cron uses UTC)
+    - cron: "35 10 * * 1-5"
+
+permissions:
+  contents: read
+
+jobs:
+  after-market:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run independent market snapshot and send Telegram report
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 - <<'PY'
+          import os
+          if not os.environ.get("TELEGRAM_BOT_TOKEN") or not os.environ.get("TELEGRAM_CHAT_ID"):
+              raise SystemExit("Missing Telegram Actions secrets")
+          PY
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Send report
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 reports/market_brief.py
