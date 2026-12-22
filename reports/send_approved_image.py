@@ -3,9 +3,9 @@
 import json, os, urllib.request
 from pathlib import Path
 
-IMAGE = Path(__file__).resolve().parent / "approved_after_market.jpg"
+IMAGE = Path(__file__).resolve().parent / "approved_after_market.png"
 if not IMAGE.is_file():
-    raise SystemExit("Missing reports/approved_after_market.jpg. Upload the approved JPEG unchanged.")
+    raise SystemExit("Missing reports/approved_after_market.png. Upload the approved JPEG unchanged.")
 
 token = os.environ["TELEGRAM_BOT_TOKEN"]
 chat = os.environ["TELEGRAM_CHAT_ID"]
@@ -17,7 +17,7 @@ for key, value in (("chat_id", chat), ("caption", caption)):
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"{key}\"\r\n\r\n{value}\r\n".encode()
     )
 parts.append(
-    f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"{IMAGE.name}\"\r\nContent-Type: image/jpeg\r\n\r\n".encode()
+    f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"{IMAGE.name}\"\r\nContent-Type: image/png\r\n\r\n".encode()
     + IMAGE.read_bytes() + b"\r\n"
 )
 body = b"".join(parts) + f"--{boundary}--\r\n".encode()
@@ -31,4 +31,4 @@ with urllib.request.urlopen(request, timeout=60) as response:
     result = json.loads(response.read().decode("utf-8"))
 if not result.get("ok"):
     raise SystemExit("Telegram did not confirm photo delivery.")
-print("Original approved JPEG delivered to Telegram as a photo.")
+print("Original approved PNG delivered to Telegram as a photo.")
