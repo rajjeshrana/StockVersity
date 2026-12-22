@@ -1,4 +1,4 @@
-name: StockVersity Independent After-Market Brief
+name: StockVersity Approved After-Market Image
 
 on:
   workflow_dispatch:
@@ -10,15 +10,13 @@ permissions:
   contents: read
 
 jobs:
-  after-market:
+  send-approved-image:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Install image library
-        run: python3 -m pip install --user Pillow
-      - name: Send pictorial report
+      - name: Send the original approved JPEG to Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python3 reports/market_brief.py
+        run: python3 reports/send_approved_image.py
