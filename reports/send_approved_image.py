@@ -3,9 +3,9 @@
 import json, os, urllib.request
 from pathlib import Path
 
-IMAGE = Path(__file__).resolve().parent / "approved_after_market.png"
+IMAGE = Path(__file__).resolve().parent / "StockVersity_Handwritten_AfterMarket_22Dec2026_original.png"
 if not IMAGE.is_file():
-    raise SystemExit("Missing reports/approved_after_market.png. Upload the approved JPEG unchanged.")
+    raise SystemExit("Missing reports/StockVersity_Handwritten_AfterMarket_22Dec2026_original.png. Upload the approved JPEG unchanged.")
 
 token = os.environ["TELEGRAM_BOT_TOKEN"]
 chat = os.environ["TELEGRAM_CHAT_ID"]
